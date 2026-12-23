@@ -236,6 +236,7 @@ const SHARED_FILE_GROUPS = [
       'skills/aicoin-hyperliquid/lib/env-loader.mjs',
       'skills/aicoin-trading/lib/env-loader.mjs',
       'skills/aicoin-onchain/lib/env-loader.mjs',
+      'skills/assetfeed-buzz/lib/env-loader.mjs',
     ],
   },
   {
