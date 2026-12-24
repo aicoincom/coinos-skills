@@ -62,7 +62,7 @@ function mood(index) {
   return { as_of, current, previous_day, insufficient_data, series };
 }
 
-// Turns a symbol (BTC), a pair (BTC/USDT) or a slug (bitcoin) into the coin the API knows.
+// Turns a symbol (BTC), a pair (BTC/USDT) or a name (bitcoin) into the coin the API knows.
 async function resolveCoin(input, ctx) {
   const query = String(input ?? '').split(/[/:]/)[0].trim();
   if (!query) throw new BuzzError('bad_params', 'symbol is required, for example {"symbol":"BTC"}');
@@ -70,14 +70,16 @@ async function resolveCoin(input, ctx) {
   const found = (await get('search_cryptos', { query }, ctx)) || [];
   const wanted = query.toLowerCase();
   // Results come sorted by rank, so the first exact symbol match is the biggest coin using it.
-  const coin = found.find((c) => c.symbol?.toLowerCase() === wanted)
-    || found.find((c) => c.slug?.toLowerCase() === wanted);
+  const bySymbol = found.find((c) => c.symbol?.toLowerCase() === wanted);
+  const byName = found.find((c) => c.name?.toLowerCase() === wanted);
+  // A small token can use a big coin's name as its ticker (BITCOIN), so the more talked about one wins.
+  const coin = byName && !(bySymbol?.opinions_count >= byName.opinions_count) ? byName : bySymbol;
   if (!coin) {
-    throw new BuzzError('not_found', `no coin with symbol or slug "${query}"`, {
-      candidates: found.map(({ symbol, name, slug }) => ({ symbol, name, slug })),
+    throw new BuzzError('not_found', `no coin with symbol or name "${query}"`, {
+      candidates: found.map(({ symbol, name }) => ({ symbol, name })),
     });
   }
-  return { symbol: coin.symbol, name: coin.name, slug: coin.slug };
+  return { symbol: coin.symbol, name: coin.name };
 }
 
 const actions = {
@@ -85,7 +87,7 @@ const actions = {
   async coin(params, ctx) {
     const days = checkDays(params.days ?? DEFAULT_DAYS, INDEX_DAYS);
     const coin = await resolveCoin(params.symbol, ctx);
-    const asset = { class: 'crypto', identifier: coin.slug, days };
+    const asset = { class: 'crypto', identifier: coin.symbol, days };
     const index = await get('get_market_index', asset, ctx);
     const mentions = await get('get_chart_data', { ...asset, kind: 'mentions' }, ctx);
     return { coin, mood: mood(index), mentions: mentions.series };
@@ -95,7 +97,7 @@ const actions = {
   async history(params, ctx) {
     const days = checkDays(params.days ?? DEFAULT_DAYS, CHART_DAYS);
     const coin = await resolveCoin(params.symbol, ctx);
-    const asset = { class: 'crypto', identifier: coin.slug, days };
+    const asset = { class: 'crypto', identifier: coin.symbol, days };
     const mentions = await get('get_chart_data', { ...asset, kind: 'mentions' }, ctx);
     const index = await get('get_chart_data', { ...asset, kind: 'index' }, ctx);
 

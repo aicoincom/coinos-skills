@@ -34,7 +34,7 @@ node scripts/buzz.mjs market                                 # mood of the whole
 
 | Action | Params | Returns |
 |:--|:--|:--|
-| `coin` | `symbol` (`BTC`, `BTC/USDT` or slug `bitcoin`) | `mood` and `mentions` |
+| `coin` | `symbol` (`BTC`, `BTC/USDT` or name `bitcoin`) | `mood` and `mentions` |
 | `history` | `symbol` | `from`, `to`, `rows` |
 | `market` | none | mood of the whole market |
 

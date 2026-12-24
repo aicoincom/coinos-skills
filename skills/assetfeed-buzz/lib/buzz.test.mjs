@@ -10,7 +10,7 @@ import { run } from './buzz.mjs';
 
 const env = { ASSETFEED_API_KEY: 'test-key' };
 
-const BTC = { id: 1, symbol: 'BTC', name: 'Bitcoin', slug: 'bitcoin', rank: 1 };
+const BTC = { id: 1, symbol: 'BTC', name: 'Bitcoin', average_sentiment: 0.1, opinions_count: 900 };
 // The mock is a week that ends the day before yesterday (today is 2026-12-23).
 const WEEK = ['15', '16', '17', '18', '19', '20', '21'].map((d) => `2026-12-${d}`);
 const MENTIONS = WEEK.map((date, i) => ({ date, value: 1100 + i * 20 }));
@@ -53,7 +53,7 @@ test('coin resolves a trading pair and returns a week of mood and mentions', asy
   const result = await run('coin', { symbol: 'BTC/USDT' }, { env, fetchImpl });
 
   assert.equal(result.ok, true);
-  assert.deepEqual(result.data.coin, { symbol: 'BTC', name: 'Bitcoin', slug: 'bitcoin' });
+  assert.deepEqual(result.data.coin, { symbol: 'BTC', name: 'Bitcoin' });
   assert.equal(result.data.mood.current.value, 58);
   assert.equal(result.data.mood.as_of, '2026-12-21');
   assert.equal(result.data.mood.series.length, 7);
@@ -61,7 +61,7 @@ test('coin resolves a trading pair and returns a week of mood and mentions', asy
   assert.deepEqual(result.data.mentions, MENTIONS);
   assert.equal(calls[0].url.origin + calls[0].url.pathname, 'https://api.assetfeed.com/api/v2/search_cryptos');
   assert.equal(calls[0].url.searchParams.get('query'), 'BTC');
-  assert.equal(calls[1].url.search, '?class=crypto&identifier=bitcoin&days=7');
+  assert.equal(calls[1].url.search, '?class=crypto&identifier=BTC&days=7');
   for (const { init, url } of calls) {
     assert.equal(init.headers.Authorization, 'Bearer test-key');
     assert.equal(init.redirect, 'error');
@@ -115,13 +115,26 @@ test('market asks for the index without an asset', async () => {
 
 test('an exact symbol wins over a partial search hit', async () => {
   const { fetchImpl } = mockApi({
-    search_cryptos: ok([{ symbol: 'WBTC', name: 'Wrapped Bitcoin', slug: 'wrapped-bitcoin', rank: 2 }]),
+    search_cryptos: ok([{ symbol: 'WBTC', name: 'Wrapped Bitcoin', opinions_count: 40 }]),
   });
 
   const result = await run('coin', { symbol: 'BTC' }, { env, fetchImpl });
 
   assert.equal(result.error.code, 'not_found');
-  assert.deepEqual(result.error.candidates, [{ symbol: 'WBTC', name: 'Wrapped Bitcoin', slug: 'wrapped-bitcoin' }]);
+  assert.deepEqual(result.error.candidates, [{ symbol: 'WBTC', name: 'Wrapped Bitcoin' }]);
+});
+
+test('a coin name is not taken over by a small token using it as a ticker', async () => {
+  const { calls, fetchImpl } = mockApi({
+    search_cryptos: ok([{ symbol: 'BITCOIN', name: 'Some Token', opinions_count: 3 }, BTC]),
+    get_market_index: ok(INDEX),
+    'get_chart_data:mentions': ok({ series: MENTIONS }),
+  });
+
+  const result = await run('coin', { symbol: 'bitcoin' }, { env, fetchImpl });
+
+  assert.deepEqual(result.data.coin, { symbol: 'BTC', name: 'Bitcoin' });
+  assert.equal(calls[1].url.searchParams.get('identifier'), 'BTC');
 });
 
 test('an API error keeps its code and reset time', async () => {
