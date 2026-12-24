@@ -56,10 +56,29 @@ function checkDays(days, allowed) {
   return Number(days);
 }
 
+// A count is never negative and the index runs from 0 to 100. Anything else in the JSON (1e400 parses
+// to Infinity) is not a reading and becomes null.
+const within = (value, max) => (Number.isFinite(value) && value >= 0 && value <= max ? value : null);
+const count = (value) => within(value, Number.MAX_SAFE_INTEGER);
+const score = (value) => within(value, 100);
+
+// An index point: a value that is not a reading loses its label too.
+function point(p) {
+  if (!p) return p;
+  const value = score(p.value);
+  return value === p.value ? p : { ...p, value, label: null };
+}
+
 // The index arrives a day or two late, so every value keeps its own date.
 function mood(index) {
   const { as_of, current, previous_day, insufficient_data, series } = index;
-  return { as_of, current, previous_day, insufficient_data, series };
+  return {
+    as_of,
+    current: current && { ...point(current), posts: count(current.posts) },
+    previous_day: point(previous_day),
+    insufficient_data,
+    series: series?.map(point),
+  };
 }
 
 // Turns a symbol (BTC), a pair (BTC/USDT) or a name (bitcoin) into the coin the API knows.
@@ -90,7 +109,7 @@ const actions = {
     const asset = { class: 'crypto', identifier: coin.symbol, days };
     const index = await get('get_market_index', asset, ctx);
     const mentions = await get('get_chart_data', { ...asset, kind: 'mentions' }, ctx);
-    return { coin, mood: mood(index), mentions: mentions.series };
+    return { coin, mood: mood(index), mentions: mentions.series?.map((row) => ({ ...row, value: count(row.value) })) };
   },
 
   // One row per UTC day, to join onto candles as a backtest filter.
@@ -102,14 +121,14 @@ const actions = {
     const index = await get('get_chart_data', { ...asset, kind: 'index' }, ctx);
 
     const rows = new Map();
-    const add = (series, field) => {
+    const add = (series, field, check) => {
       for (const { date, value } of series || []) {
         if (!rows.has(date)) rows.set(date, { date, mentions: null, mood: null });
-        rows.get(date)[field] = value;
+        rows.get(date)[field] = check(value);
       }
     };
-    add(mentions.series, 'mentions');
-    add(index.series, 'mood');
+    add(mentions.series, 'mentions', count);
+    add(index.series, 'mood', score);
     const sorted = [...rows.values()].sort((a, b) => a.date.localeCompare(b.date));
     // from/to say which days really arrived: the newest one is usually not today.
     return { coin, from: sorted[0]?.date ?? null, to: sorted.at(-1)?.date ?? null, rows: sorted };

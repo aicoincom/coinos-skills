@@ -186,3 +186,27 @@ test('the CLI prints the envelope and exits 1 without a key', () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('a number outside its range is no reading, not Infinity or a negative count', async () => {
+  // Written as raw JSON: JSON.parse turns 1e400 and a 400-digit integer into Infinity.
+  for (const bad of ['1e400', `1${'0'.repeat(400)}`, '-5', '1e300', '"58"']) {
+    const reply = (data) => ({ body: `{"success":true,"data":${data}}` });
+    const series = reply(`{"series":[{"date":"2026-12-21","value":${bad}}]}`);
+    const { fetchImpl } = mockApi({
+      search_cryptos: ok([BTC]),
+      get_market_index: reply(`{"as_of":"2026-12-21","current":{"value":${bad},"label":"Neutral","posts":${bad}},`
+        + `"previous_day":{"day":"2026-12-20","value":${bad},"label":"Neutral"},"series":[{"day":"2026-12-21","value":${bad},"label":"Neutral"}]}`),
+      'get_chart_data:mentions': series,
+      'get_chart_data:index': series,
+    });
+
+    const coin = (await run('coin', { symbol: 'BTC' }, { env, fetchImpl })).data;
+    assert.deepEqual(coin.mood.current, { value: null, label: null, posts: null }, bad);
+    assert.deepEqual(coin.mood.previous_day, { day: '2026-12-20', value: null, label: null }, bad);
+    assert.deepEqual(coin.mood.series, [{ day: '2026-12-21', value: null, label: null }], bad);
+    assert.deepEqual(coin.mentions, [{ date: '2026-12-21', value: null }], bad);
+
+    const history = (await run('history', { symbol: 'BTC' }, { env, fetchImpl })).data;
+    assert.deepEqual(history.rows, [{ date: '2026-12-21', mentions: null, mood: null }], bad);
+  }
+});
