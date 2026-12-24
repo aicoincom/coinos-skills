@@ -95,6 +95,7 @@ CoinClaw 实例右侧的 freqtrade dashboard 顶栏显示**累计盈亏 / 持仓
 | **aicoin-freqtrade** | 策略生成、回测、部署、切策略 / 实盘 / 交易对、查实时盈亏 | 写策略、回测、量化、hyperopt、切实盘、查盈亏、查持仓 |
 | **aicoin-hyperliquid** | Hyperliquid 鲸鱼、清算、trader 分析 | HL 鲸鱼、HL 清算、smart money |
 | **aicoin-onchain** | 链上 DEX swap、token 搜索、钱包 portfolio、gas、tx 广播 | DEX swap、链上交易、链上行情、钱包余额、gas、聪明钱、巨鲸信号 |
+| **assetfeed-buzz** | 币种提及量与情绪 (AssetFeed, 需 ASSETFEED_API_KEY) | 舆情、情绪、讨论热度、提及量、sentiment、mentions |
 
 ## Skill 路由提示
 
@@ -103,6 +104,7 @@ CoinClaw 实例右侧的 freqtrade dashboard 顶栏显示**累计盈亏 / 持仓
 - "策略 / 回测 / hyperopt / 部署 bot / 切实盘" → **aicoin-freqtrade**
 - "鲸鱼 / 大户 / 清算 / smart money" + Hyperliquid 上下文 → **aicoin-hyperliquid**
 - "余额 / 持仓 / 注册 / API key 配置" → **aicoin-account**
+- "大家在讨论什么 / 情绪 / 提及量" → **assetfeed-buzz**
 - 其他行情类 → **aicoin-market**
 
 ## Skill Discovery
